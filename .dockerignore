@@ -1,0 +1,15 @@
+.git
+.github
+.idea
+.vscode
+data
+docs
+venv
+.venv
+**/__pycache__
+*.pyc
+*.pcap
+*.pcapng
+*.parquet
+*.csv
+docker/minio

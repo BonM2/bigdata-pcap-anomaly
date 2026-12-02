@@ -1,6 +1,4 @@
-# Separate PPNCKH modelling layer; the original requirements.txt remains the
-# Big Data Storage -> Processing environment.
-pandas>=3.1,<4
-numpy>=2.3,<3
-scikit-learn>=1.9,<2
-matplotlib>=3.11,<4
+# PPNCKH modelling additions. Shared data/plotting packages are pinned in
+# requirements-runtime.txt so the Spark and modelling environments agree.
+numpy==1.24.4
+scikit-learn==1.3.2

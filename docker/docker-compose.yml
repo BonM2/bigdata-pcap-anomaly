@@ -1,6 +1,8 @@
 ﻿x-spark: &spark
   image: bigdata-spark:3.5.0
-  build: ./spark
+  build:
+    context: ..
+    dockerfile: docker/spark/Dockerfile
   working_dir: /workspace
   volumes:
     - ..:/workspace:ro
@@ -18,10 +20,9 @@ services:
   minio:
     image: bigdata-minio:RELEASE.2025-10-15T17-29-55Z
     build: ./minio
-    container_name: bigdata-minio
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in docker/.env}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in docker/.env}
@@ -36,33 +37,30 @@ services:
 
   spark-master:
     <<: *spark
-    container_name: spark-master
     environment:
       <<: *spark-env
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master", "--port", "7077", "--webui-port", "8080"]
     ports:
-      - "8080:8080"
-      - "7077:7077"
+      - "${SPARK_MASTER_UI_PORT:-8080}:8080"
+      - "${SPARK_MASTER_PORT:-7077}:7077"
 
   spark-worker-1:
     <<: *spark
-    container_name: spark-worker-1
     environment:
       <<: *spark-env
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "--cores", "2", "--memory", "2g", "--webui-port", "8081", "spark://spark-master:7077"]
     ports:
-      - "8081:8081"
+      - "${SPARK_WORKER_1_UI_PORT:-8081}:8081"
     depends_on:
       - spark-master
 
   spark-worker-2:
     <<: *spark
-    container_name: spark-worker-2
     environment:
       <<: *spark-env
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "--cores", "2", "--memory", "2g", "--webui-port", "8081", "spark://spark-master:7077"]
     ports:
-      - "8082:8081"
+      - "${SPARK_WORKER_2_UI_PORT:-8082}:8081"
     depends_on:
       - spark-master
 

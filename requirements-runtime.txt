@@ -1,0 +1,6 @@
+nfstream==6.5.3
+scapy==2.5.0
+boto3==1.34.0
+pandas==2.0.3
+matplotlib==3.7.5
+seaborn==0.13.0

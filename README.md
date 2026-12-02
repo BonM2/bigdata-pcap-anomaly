@@ -1,5 +1,7 @@
 # Big Data Storage → Processing
 
+[![CI](https://github.com/BonM2/bigdata-pcap-anomaly/actions/workflows/ci.yml/badge.svg)](https://github.com/BonM2/bigdata-pcap-anomaly/actions/workflows/ci.yml)
+
 Đồ án môn **Nhập môn Dữ liệu lớn**, thực hiện quy trình **Storage → Processing** trên bộ dữ liệu network flow **CICIDS2017** bằng **Apache Spark/PySpark 3.5.0** và **MinIO**.
 
 Hệ thống đọc CSV, chuẩn hóa và làm sạch dữ liệu, tạo đặc trưng, tổng hợp và lưu kết quả dưới dạng **Parquet + Snappy**.
@@ -8,10 +10,10 @@ Pipeline đã được kiểm chứng end-to-end với dữ liệu **synthetic**
 
 ## 1. Yêu cầu môi trường
 
-- Windows PowerShell và Git.
-- Docker Desktop (Linux containers/WSL2) và Docker Compose v2.
+- Windows, Linux hoặc macOS và Git.
+- Docker Desktop hoặc Docker Engine và Docker Compose v2.
 - Máy có đủ RAM, dung lượng đĩa và kết nối mạng để build Docker images. Môi trường thực nghiệm đã cấp khoảng 8 GiB RAM cho Docker; đây **không phải** cấu hình tối thiểu.
-- Không cần cài Spark, Java hay Python riêng trên Windows để thực hiện các lệnh dưới đây.
+- Không cần cài Spark, Java hay Python riêng trên máy host để thực hiện các lệnh Docker bên dưới.
 
 ## 2. Cấu trúc thư mục
 
@@ -163,12 +165,33 @@ docker compose --env-file docker/.env -f docker/docker-compose.yml exec -T spark
 
 Kết quả mong đợi: `OK` và exit code `0`. Bộ kiểm thử không tự upload 8 CSV thật.
 
-Hai nhóm test phân tích Veracity dùng Pandas và Matplotlib. Chạy các lệnh sau trực tiếp trong PowerShell để kiểm tra các test được báo `skipped` trong image Spark mặc định.
+Image Spark của dự án đã chứa chung dependency cho pipeline Big Data và phần đánh giá mô hình PPNCKH, nên toàn bộ test được chạy trong cùng một môi trường.
+
+## 8. Chạy trên PC khác và CI/CD
+
+Sau khi clone repository, dùng một trong hai lệnh sau để kiểm tra cấu hình, build image, chạy toàn bộ unit test và smoke test Spark/MinIO.
+
+**Windows PowerShell:**
 
 ```powershell
-python -m pip install pandas matplotlib
-python -m unittest tests.test_data_quality_audit tests.test_label_classification -v
+powershell -ExecutionPolicy Bypass -File scripts/verify.ps1 -Smoke
 ```
+
+**Linux hoặc macOS:**
+
+```bash
+./scripts/verify.sh --smoke
+```
+
+Script tự tạo `docker/.env` từ file mẫu nếu chưa có, dùng project Docker và volume kiểm thử riêng, rồi dọn tài nguyên kiểm thử sau khi hoàn tất. Dữ liệu thật không nằm trong image: trên mỗi PC, đặt 8 CSV CICIDS2017 vào `data/raw/cicids2017/` và tuyệt đối không commit chúng.
+
+Để chạy lại phép so sánh hai mô hình PPNCKH trên dữ liệu mới trong Docker:
+
+```powershell
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec -T spark-master python3 -m experiments.evaluate_ppnckh_models --input-dir data/raw/cicids2017 --output-dir docs/analysis/ppnckh-model-evaluation
+```
+
+Workflow `.github/workflows/ci.yml` tự chạy khi push lên `master`, push nhánh `feat/**`, mở pull request vào `master`, hoặc chạy thủ công. Job đầu kiểm tra Python/Spark/model; job Docker smoke chạy trên `master` và khi kích hoạt thủ công. Nên bật branch protection cho `master` và yêu cầu cả hai status check thành công trước khi merge.
 
 **Tài liệu chi tiết:** [Hướng dẫn xử lý](docs/processing.md) · [Chạy nguồn Zeek JSON Lines](docs/processing.md#zeek-json) · [Data Contract](data/schemas/feature_dictionary.md) · [Benchmark](docs/benchmark-guide.md) · [Hồ sơ kiểm chứng](docs/reports/pipeline-validation.md).
 
