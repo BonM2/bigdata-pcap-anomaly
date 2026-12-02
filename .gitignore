@@ -29,6 +29,12 @@ env/
 !docs/benchmarks/**/*.json
 !docs/benchmarks/**/*.csv
 
+# Small PPNCKH model-evaluation evidence (never raw CICIDS2017 data).
+!docs/analysis/ppnckh-model-evaluation/evaluation.json
+!docs/analysis/ppnckh-model-evaluation/test_metrics.csv
+!docs/analysis/ppnckh-model-evaluation-row-sensitivity/evaluation.json
+!docs/analysis/ppnckh-model-evaluation-row-sensitivity/test_metrics.csv
+
 # Dữ liệu Docker & MinIO mount
 minio_data/
 .minio.sys/
