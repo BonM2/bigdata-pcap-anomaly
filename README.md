@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/BonM2/bigdata-pcap-anomaly/actions/workflows/ci.yml/badge.svg)](https://github.com/BonM2/bigdata-pcap-anomaly/actions/workflows/ci.yml)
 
+**Bàn giao kiểm thử máy khác (07/12/2026):** dùng nhánh `feat/velocity-benchmark-report-20261110`. Xem [việc đã làm, việc còn lại, tài nguyên có/chưa có và lệnh kiểm thử có lưu log/JSON](docs/notes/cicd-portability-pending.md). Mã sửa đã qua 64 test và smoke Spark/MinIO trên Windows cùng CI Linux; PC thứ hai và macOS còn chờ kiểm thử. Nhánh này chưa merge vào `master`.
+
 Đồ án môn **Nhập môn Dữ liệu lớn**, thực hiện quy trình **Storage → Processing** trên bộ dữ liệu network flow **CICIDS2017** bằng **Apache Spark/PySpark 3.5.0** và **MinIO**.
 
 Hệ thống đọc CSV, chuẩn hóa và làm sạch dữ liệu, tạo đặc trưng, tổng hợp và lưu kết quả dưới dạng **Parquet + Snappy**.
@@ -168,6 +170,8 @@ Kết quả mong đợi: `OK` và exit code `0`. Bộ kiểm thử không tự u
 Image Spark của dự án đã chứa chung dependency cho pipeline Big Data và phần đánh giá mô hình PPNCKH, nên toàn bộ test được chạy trong cùng một môi trường.
 
 ## 8. Chạy trên PC khác và CI/CD
+
+Khi kiểm thử bản bàn giao trên máy mới, clone đúng nhánh và dùng [quy trình lưu minh chứng](docs/notes/cicd-portability-pending.md) để giữ log/JSON trước khi dọn container. Smoke test chỉ cần fixture synthetic đã có trong Git; bộ 8 CSV thật và dữ liệu MinIO của máy cũ phải chuyển riêng nếu muốn chạy dữ liệu thật.
 
 Sau khi clone repository, dùng một trong hai lệnh sau để kiểm tra cấu hình, build image, chạy toàn bộ unit test và smoke test Spark/MinIO.
 
