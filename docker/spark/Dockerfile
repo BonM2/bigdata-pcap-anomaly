@@ -10,13 +10,17 @@ RUN curl -fsSL https://repo.maven.apache.org/maven2/org/apache/hadoop/hadoop-aws
 # Keep the container and host dependency sets identical. PySpark is already
 # included in the upstream Spark image, so it is intentionally not reinstalled.
 COPY requirements-runtime.txt requirements-ml.txt /tmp/project-requirements/
-RUN python3 -m pip install --no-cache-dir --upgrade pip==24.3.1 \
-    && python3 -m pip install --no-cache-dir \
+RUN PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore \
+      python3 -m pip install --no-cache-dir --upgrade pip==24.3.1 \
+    && PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_ROOT_USER_ACTION=ignore \
+      python3 -m pip install --no-cache-dir \
       -r /tmp/project-requirements/requirements-runtime.txt \
       -r /tmp/project-requirements/requirements-ml.txt \
-    && rm -rf /tmp/project-requirements
+    && rm -rf /tmp/project-requirements \
+    && install -d -m 1777 /tmp/matplotlib
 
 ENV PYTHONPATH=/workspace:/opt/spark/python:/opt/spark/python/lib/py4j-0.10.9.7-src.zip
 ENV SPARK_PACKAGES=""
+ENV MPLCONFIGDIR=/tmp/matplotlib
 WORKDIR /workspace
 USER spark

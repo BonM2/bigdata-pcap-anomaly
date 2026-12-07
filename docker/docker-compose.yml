@@ -1,8 +1,5 @@
 ﻿x-spark: &spark
   image: bigdata-spark:3.5.0
-  build:
-    context: ..
-    dockerfile: docker/spark/Dockerfile
   working_dir: /workspace
   volumes:
     - ..:/workspace:ro
@@ -37,6 +34,11 @@ services:
 
   spark-master:
     <<: *spark
+    # Build the shared Spark image once. Both workers consume this same tag,
+    # avoiding three identical BuildKit targets on clean builds.
+    build:
+      context: ..
+      dockerfile: docker/spark/Dockerfile
     environment:
       <<: *spark-env
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master", "--port", "7077", "--webui-port", "8080"]
