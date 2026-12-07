@@ -25,8 +25,18 @@ function Wait-ContainerEndpoint {
         [Parameter(Mandatory)][string[]]$ComposeArgs
     )
     foreach ($attempt in 1..60) {
-        & docker @ComposeArgs exec -T $Service curl -fsS $Url 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) { return }
+        # Windows PowerShell 5.1 turns redirected native stderr into an error
+        # record. A transient curl failure must retry, not trigger Stop.
+        $previousErrorActionPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            & docker @ComposeArgs exec -T $Service curl -fsS $Url 2>$null | Out-Null
+            $probeExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previousErrorActionPreference
+        }
+        if ($probeExitCode -eq 0) { return }
         Start-Sleep -Seconds 2
     }
     throw "Timed out waiting for $Service ($Url)."

@@ -95,19 +95,19 @@ def analyze_paths(paths, fields, chunk_size):
                     label = chunk[name].astype("string").fillna("").str.strip()
                     invalid = label.eq("")
                     encoding = label.str.contains("\ufffd", regex=False, na=False)
-                    hard |= invalid.to_numpy()
-                    soft |= encoding.to_numpy()
+                    hard |= invalid.to_numpy(dtype=bool, na_value=False)
+                    soft |= encoding.to_numpy(dtype=bool, na_value=False)
                     issue_cells["invalid_label"] += int(invalid.sum())
                     issue_cells["label_encoding_replacement"] += int(encoding.sum())
                     continue
 
                 kind = item["cleaned_target_type"]
                 _, value, missing, cast_failure, nan = numeric_values(chunk[name], kind)
-                negative = value.lt(0).fillna(False).to_numpy()
-                base_invalid = missing.to_numpy() | cast_failure.to_numpy()
+                negative = value.lt(0).to_numpy(dtype=bool, na_value=False)
+                base_invalid = (missing | cast_failure).to_numpy(dtype=bool, na_value=False)
 
                 if kind == "double":
-                    non_finite = nan.to_numpy() | np.isinf(value.to_numpy(dtype=float, na_value=np.nan))
+                    non_finite = nan.to_numpy(dtype=bool, na_value=False) | np.isinf(value.to_numpy(dtype=float, na_value=np.nan))
                     if name in RATES:
                         invalid = base_invalid | non_finite | negative
                         soft |= invalid
@@ -121,7 +121,7 @@ def analyze_paths(paths, fields, chunk_size):
                 issue_cells[f"{name}_missing_or_cast_failure"] += int(base_invalid.sum())
 
                 if name in WINDOWS:
-                    sentinel = value.eq(-1).fillna(False).to_numpy()
+                    sentinel = value.eq(-1).to_numpy(dtype=bool, na_value=False)
                     negative_other = negative & ~sentinel
                     soft |= sentinel
                     cleaned_null |= sentinel
@@ -134,11 +134,11 @@ def analyze_paths(paths, fields, chunk_size):
                     issue_cells[f"{name}_negative"] += int(negative.sum())
 
                 if name == "destination_port":
-                    out_of_range = ((value < 0) | (value > 65535)).fillna(False).to_numpy()
+                    out_of_range = ((value < 0) | (value > 65535)).to_numpy(dtype=bool, na_value=False)
                     hard |= out_of_range
                     issue_cells["destination_port_out_of_range"] += int(out_of_range.sum())
                 if name in TCP_FLAGS:
-                    invalid_flag = (~value.isin([0, 1]) & value.notna()).to_numpy()
+                    invalid_flag = (~value.isin([0, 1]) & value.notna()).to_numpy(dtype=bool, na_value=False)
                     hard |= invalid_flag
                     issue_cells[f"{name}_invalid_flag"] += int(invalid_flag.sum())
 

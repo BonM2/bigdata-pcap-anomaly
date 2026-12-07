@@ -38,6 +38,52 @@ class DuplicateStatsTests(unittest.TestCase):
 
 
 class IntegerAuditTests(unittest.TestCase):
+    def test_both_audits_preserve_hard_and_soft_masks_across_chunks(self):
+        fields = [
+            {"source_index": index, "name": name, "cleaned_target_type": kind}
+            for index, (name, kind) in enumerate([
+                ("destination_port", "integer"), ("flow_duration", "long"),
+                ("flow_bytes_s", "double"), ("flow_iat_mean", "double"),
+                ("init_win_bytes_forward", "integer"), ("syn_flag_count", "integer"),
+                ("label", "string"),
+            ])
+        ]
+        base = ["80", "1000000", "10", "0.1", "1024", "1", "BENIGN"]
+        # Nine hard failures, five cleaned-null soft issues, one encoding soft
+        # issue, and one clean row. Exercise nullable integer/string masks as
+        # well as double/non-finite masks on the pinned pandas version.
+        changes = [None, (0, ""), (6, ""), (0, "-1"), (0, "65536"),
+                   (5, "0.5"), (5, "2"), (4, "-2"), (2, "NaN"),
+                   (2, ""), (2, "Infinity"), (2, "-1"), (4, "-1"),
+                   (3, "Infinity"), (1, "-1"), (6, "\ufffd")]
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "mixed-quality.csv"
+            with path.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow([field["name"] for field in fields])
+                for change in changes:
+                    record = base.copy()
+                    if change is not None:
+                        record[change[0]] = change[1]
+                    writer.writerow(record)
+            for chunk_size in (1, 5):
+                with self.subTest(chunk_size=chunk_size):
+                    totals, _, _, _ = analyze_paths([path], fields, chunk_size)
+                    labels, _, _ = classify_and_group([path], fields, chunk_size)
+                    self.assertEqual(totals["input_records"], 16)
+                    self.assertEqual(totals["valid_records"], 7)
+                    self.assertEqual(totals["quarantined_records"], 9)
+                    self.assertEqual(totals["valid_with_soft_issues"], 6)
+                    self.assertEqual(totals["valid_with_cleaned_null"], 5)
+                    self.assertEqual(totals["complete_case_valid_records"], 2)
+                    for label_key, total_key in (
+                        ("input", "input_records"), ("valid", "valid_records"),
+                        ("quarantined", "quarantined_records"),
+                        ("soft_valid", "valid_with_soft_issues"),
+                        ("cleaned_null_valid", "valid_with_cleaned_null"),
+                    ):
+                        self.assertEqual(sum(counts[label_key] for counts in labels.values()), totals[total_key])
+
     def test_parses_signed_ascii_integers_with_exact_bounds(self):
         for kind, bits in (("integer", 32), ("long", 64)):
             with self.subTest(kind=kind):

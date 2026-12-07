@@ -69,7 +69,7 @@ def bench(name, module, extra, workers):
         "assert j['run_status']=='COMPLETE'; print(len(j['runs']),len(j['warmup_runs']))"],
         cwd=ROOT, env=ENV, text=True)
     print(f'VERIFIED {name}: {check.strip()} measured/warmup', flush=True)
-    command('copy-' + name, [DOCKER, 'cp', 'spark-master:' + CONTAINER_DIR + '/' + name + '.json',
+    command('copy-' + name, COMPOSE + ['cp', 'spark-master:' + CONTAINER_DIR + '/' + name + '.json',
                              str(DEST / (name + '.json'))])
 
 
@@ -112,7 +112,7 @@ def main():
         'experiments.verify_benchmark_outputs'] + inputs + ['--report', CONTAINER_DIR + '/minio-audit.json',
         '--example-report', CONTAINER_DIR + '/quality-example.json'])
     for name in ['minio-audit', 'quality-example']:
-        command('copy-' + name, [DOCKER, 'cp', 'spark-master:' + CONTAINER_DIR + '/' + name + '.json',
+        command('copy-' + name, COMPOSE + ['cp', 'spark-master:' + CONTAINER_DIR + '/' + name + '.json',
                                  str(DEST / (name + '.json'))])
     local_inputs = [str(DEST / (name + '.json')) for name in ['size', 'partitions', 'workers-1', 'workers-2']]
     command('plot', [sys.executable, '-m', 'experiments.plot_results'] + local_inputs +

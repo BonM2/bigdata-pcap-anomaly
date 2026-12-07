@@ -59,17 +59,17 @@ def classify_and_group(paths, fields, chunk_size):
                 name = item["name"]
                 if name == "label":
                     label = chunk[name].astype("string").fillna("")
-                    hard |= label.str.strip().eq("").to_numpy()
-                    soft |= label.str.contains("\ufffd", regex=False, na=False).to_numpy()
+                    hard |= label.str.strip().eq("").to_numpy(dtype=bool, na_value=False)
+                    soft |= label.str.contains("\ufffd", regex=False, na=False).to_numpy(dtype=bool, na_value=False)
                     continue
 
                 kind = item["cleaned_target_type"]
                 _, value, missing, cast_failure, nan = numeric_values(chunk[name], kind)
-                negative = value.lt(0).fillna(False).to_numpy()
-                base_invalid = missing.to_numpy() | cast_failure.to_numpy()
+                negative = value.lt(0).to_numpy(dtype=bool, na_value=False)
+                base_invalid = (missing | cast_failure).to_numpy(dtype=bool, na_value=False)
 
                 if kind == "double":
-                    non_finite = nan.to_numpy() | np.isinf(value.to_numpy(dtype=float, na_value=np.nan))
+                    non_finite = nan.to_numpy(dtype=bool, na_value=False) | np.isinf(value.to_numpy(dtype=float, na_value=np.nan))
                     if name in RATES:
                         invalid = base_invalid | non_finite | negative
                         soft |= invalid
@@ -78,16 +78,16 @@ def classify_and_group(paths, fields, chunk_size):
                     hard |= non_finite
                 hard |= base_invalid
                 if name in WINDOWS:
-                    sentinel = value.eq(-1).fillna(False).to_numpy()
+                    sentinel = value.eq(-1).to_numpy(dtype=bool, na_value=False)
                     hard |= negative & ~sentinel
                     soft |= sentinel
                     cleaned_null |= sentinel
                 else:
                     hard |= negative
                 if name == "destination_port":
-                    hard |= ((value < 0) | (value > 65535)).fillna(False).to_numpy()
+                    hard |= ((value < 0) | (value > 65535)).to_numpy(dtype=bool, na_value=False)
                 if name in TCP_FLAGS:
-                    hard |= (~value.isin([0, 1]) & value.notna()).to_numpy()
+                    hard |= (~value.isin([0, 1]) & value.notna()).to_numpy(dtype=bool, na_value=False)
 
             labels = chunk["label"].astype("string").fillna("").tolist()
             valid = ~hard

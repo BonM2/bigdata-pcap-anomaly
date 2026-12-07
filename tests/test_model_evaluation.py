@@ -1,15 +1,24 @@
+import csv
+import io
+import json
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 from experiments.evaluate_ppnckh_models import (
+    Dataset,
     QUALITY_RATE_INVALID,
     QUALITY_RATE_MISMATCH,
     QUALITY_WINDOW_MISSING,
     _quality_and_hard_fail,
     confidence_threshold,
     evaluate_policy,
+    main as evaluate_main,
     quality_review,
     stratified_row_split,
 )
@@ -69,6 +78,42 @@ def row(**updates):
 
 
 class ModelEvaluationTests(unittest.TestCase):
+    def test_existing_output_is_rejected_before_reading_or_training(self):
+        with TemporaryDirectory() as folder:
+            output = Path(folder)
+            previous = output / "evaluation.json"
+            previous.write_text('previous evidence\n', encoding="utf-8")
+            for destination in (output, previous):
+                with self.subTest(destination=destination), patch(
+                    "sys.argv", ["evaluate_ppnckh_models", "--output-dir", str(destination)]
+                ), patch("experiments.evaluate_ppnckh_models.load_dataset") as load:
+                    with self.assertRaises(FileExistsError):
+                        evaluate_main()
+                    load.assert_not_called()
+                    self.assertEqual(previous.read_text(encoding="utf-8"), 'previous evidence\n')
+
+    def test_cli_writes_json_csv_and_chart_to_new_output(self):
+        dataset = Dataset(
+            features=np.random.RandomState(42).uniform(size=(100, len(FEATURES))),
+            labels=np.array([0, 1] * 50, dtype=np.uint8),
+            groups=np.arange(100), hard_fail=np.zeros(100, dtype=bool),
+            quality_bits=np.zeros(100, dtype=np.uint8), feature_names=tuple(FEATURES),
+            file_rows={"synthetic-unit-fixture.csv": 100},
+        )
+        with TemporaryDirectory() as folder:
+            output = Path(folder) / "new-run"
+            with patch("sys.argv", ["evaluate_ppnckh_models", "--output-dir", str(output),
+                                    "--split-method", "row", "--rf-trees", "2"]), patch(
+                "experiments.evaluate_ppnckh_models.load_dataset", return_value=dataset
+            ), redirect_stdout(io.StringIO()):
+                evaluate_main()
+            report = json.loads((output / "evaluation.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["purpose"], "PPNCKH binary anomaly-detection evaluation")
+            with (output / "test_metrics.csv").open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual({row["configuration"] for row in rows}, {"RF-A", "RF-B", "RF-C", "LR-A", "LR-B", "LR-C"})
+            self.assertTrue((output / "coverage_risk.png").read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
     def test_quality_flags_are_separate_from_hard_fail(self):
         frame = pd.DataFrame(
             [

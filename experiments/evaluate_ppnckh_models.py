@@ -517,7 +517,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", type=Path, default=Path("data/raw/cicids2017"))
     parser.add_argument("--contract", type=Path, default=Path("data/schemas/raw_flow_schema.json"))
-    parser.add_argument("--output-dir", type=Path, default=Path("docs/analysis/ppnckh-model-evaluation"))
+    parser.add_argument(
+        "--output-dir", type=Path,
+        default=Path("docs/evidence/local") / ("ppnckh-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")),
+        help="New writable artifact directory; existing directories are never overwritten. In Docker, use /tmp/<run-id>.",
+    )
     parser.add_argument("--expected-files", type=int, default=8)
     parser.add_argument("--expected-records", type=int, default=2_830_743)
     parser.add_argument("--chunk-size", type=int, default=100_000)
@@ -533,6 +537,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    # Fail before reading data or training if the destination already exists
+    # or its parent mount is read-only. Every run keeps its own evidence.
+    args.output_dir.mkdir(parents=True, exist_ok=False)
     started = time.perf_counter()
     dataset = load_dataset(
         args.input_dir,
@@ -548,7 +555,6 @@ def main() -> None:
         else stratified_row_split(dataset.labels)
     )
     split_summary = _split_summary(dataset, splits)
-    args.output_dir.mkdir(parents=True, exist_ok=True)
 
     rows: list[dict] = []
     model_details: dict[str, dict] = {}

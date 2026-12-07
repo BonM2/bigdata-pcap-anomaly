@@ -91,7 +91,7 @@ docker compose -f docker/docker-compose.yml exec -T -e SPARK_EXECUTOR_MEMORY=2g 
 
 ```powershell
 New-Item -ItemType Directory -Force "docs/benchmarks/$benchId" | Out-Null
-docker cp "spark-master:$resultDir/." "docs/benchmarks/$benchId/"
+docker compose --env-file docker/.env -f docker/docker-compose.yml cp "spark-master:$resultDir/." "docs/benchmarks/$benchId/"
 python -m experiments.plot_results "docs/benchmarks/$benchId/size.json" "docs/benchmarks/$benchId/partitions.json" "docs/benchmarks/$benchId/workers-1.json" "docs/benchmarks/$benchId/workers-2.json" --csv "docs/benchmarks/$benchId/summary.csv" --runs-csv "docs/benchmarks/$benchId/runs.csv" --png "docs/benchmarks/$benchId/benchmark.png"
 ```
 

@@ -188,8 +188,16 @@ Script tự tạo `docker/.env` từ file mẫu nếu chưa có, dùng project D
 Để chạy lại phép so sánh hai mô hình PPNCKH trên dữ liệu mới trong Docker:
 
 ```powershell
-docker compose --env-file docker/.env -f docker/docker-compose.yml exec -T spark-master python3 -m experiments.evaluate_ppnckh_models --input-dir data/raw/cicids2017 --output-dir docs/analysis/ppnckh-model-evaluation
+$runId = 'ppnckh-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$resultDir = "docs/evidence/local/$runId"
+docker compose --env-file docker/.env -f docker/docker-compose.yml exec -T spark-master python3 -m experiments.evaluate_ppnckh_models --input-dir data/raw/cicids2017 --output-dir "/tmp/$runId"
+if ($LASTEXITCODE -ne 0) { throw 'Model evaluation failed; inspect its log.' }
+New-Item -ItemType Directory -Path $resultDir -ErrorAction Stop | Out-Null
+docker compose --env-file docker/.env -f docker/docker-compose.yml cp "spark-master:/tmp/$runId/." "$resultDir/"
+if ($LASTEXITCODE -ne 0) { throw 'Artifact copy failed; results are still inside the container.' }
 ```
+
+Repository được mount chỉ đọc tại `/workspace`; `/tmp/$runId` là thư mục ghi kết quả trong container. Script từ chối thư mục output đã tồn tại trước khi đọc dữ liệu hoặc huấn luyện. Lệnh `compose cp` lấy JSON, CSV và biểu đồ theo tên service, không phụ thuộc tên container. Giữ container cho đến khi sao chép xong. Kết quả mới ở `docs/evidence/local/` được Git bỏ qua; chúng không thay thế các kết quả đã dùng trong báo cáo. Đây là phép đánh giá mô hình **PPNCKH**, tách biệt với benchmark pipeline **Big Data**.
 
 Workflow `.github/workflows/ci.yml` tự chạy khi push lên `master`, push nhánh `feat/**`, mở pull request vào `master`, hoặc chạy thủ công. Job đầu kiểm tra Python/Spark/model; job Docker smoke chạy trên `master` và khi kích hoạt thủ công. Nên bật branch protection cho `master` và yêu cầu cả hai status check thành công trước khi merge.
 
