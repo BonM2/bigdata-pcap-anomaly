@@ -2,13 +2,11 @@
 
 [![CI](https://github.com/BonM2/bigdata-pcap-anomaly/actions/workflows/ci.yml/badge.svg)](https://github.com/BonM2/bigdata-pcap-anomaly/actions/workflows/ci.yml)
 
-**Bàn giao kiểm thử máy khác (07/12/2026):** dùng nhánh `feat/velocity-benchmark-report-20261110`. Xem [việc đã làm, việc còn lại, tài nguyên có/chưa có và lệnh kiểm thử có lưu log/JSON](docs/notes/cicd-portability-pending.md). Mã sửa đã qua 64 test và smoke Spark/MinIO trên Windows cùng CI Linux; PC thứ hai và macOS còn chờ kiểm thử. Nhánh này chưa merge vào `master`.
+Đồ án môn **Nhập môn Dữ liệu lớn**, thực hiện quy trình **Storage → Processing** trên dữ liệu lưu lượng mạng bằng **Apache Spark/PySpark 3.5.0** và **MinIO**.
 
-Đồ án môn **Nhập môn Dữ liệu lớn**, thực hiện quy trình **Storage → Processing** trên bộ dữ liệu network flow **CICIDS2017** bằng **Apache Spark/PySpark 3.5.0** và **MinIO**.
+Hệ thống xử lý luồng chính gồm **8 file CSV CICIDS2017** (**2.830.743 bản ghi**, 79 cột), áp dụng Data Contract v2.3.0 để chuẩn hóa, phân loại chất lượng (`VALID`, `QUARANTINED`, `REJECTED`), làm sạch, hậu kiểm, tạo đặc trưng, tổng hợp và ghi đầu ra **Parquet + Snappy**; đồng thời triển khai luồng bổ trợ đọc **Zeek JSON Lines** (**360 dòng mẫu**) để minh họa đa dạng định dạng (*Variety*).
 
-Hệ thống đọc CSV, chuẩn hóa và làm sạch dữ liệu, tạo đặc trưng, tổng hợp và lưu kết quả dưới dạng **Parquet + Snappy**.
-
-Pipeline đã được kiểm chứng end-to-end với dữ liệu **synthetic** và **8 CSV CICIDS2017 thật**. Đợt ngày 10/11/2026 đã upload nguồn, chạy benchmark gồm ghi và đọc lại Parquet trên MinIO, với 1 warmup mỗi invocation và 3 lần đo mỗi cấu hình. Xem [báo cáo benchmark dữ liệu thật](docs/benchmarks/real-20261110-141211/README.md); hồ sơ chỉ đọc trước đây vẫn được giữ nguyên theo thời điểm thực nghiệm.
+Pipeline đã được kiểm chứng end-to-end với dữ liệu **synthetic** và **8 CSV CICIDS2017 thật**. Đợt thực nghiệm ngày 10/11/2026 (`real-20261110-141211`) đã upload nguồn và chạy benchmark hiệu năng gồm ghi và đọc lại Parquet trên MinIO, với 1 warmup mỗi invocation và 3 lần đo mỗi cấu hình. Xem [báo cáo benchmark dữ liệu thật](docs/benchmarks/real-20261110-141211/README.md); hồ sơ chỉ đọc trước đây vẫn được giữ nguyên theo thời điểm thực nghiệm.
 
 ## 1. Yêu cầu môi trường
 
@@ -29,7 +27,8 @@ bigdata-pcap-anomaly/
 ├── storage/       # Upload dữ liệu lên MinIO
 ├── experiments/   # Benchmark hiệu năng
 ├── tests/         # Unit tests và synthetic smoke test
-├── docs/          # Tài liệu và kết quả thực nghiệm
+├── scripts/       # Script kiểm thử tự động (verify.ps1, verify.sh)
+├── docs/          # Tài liệu và kết quả thực nghiệm 5V
 └── extraction/    # Mã khung ngoài phạm vi pipeline hiện tại
 ```
 
@@ -167,13 +166,9 @@ docker compose --env-file docker/.env -f docker/docker-compose.yml exec -T spark
 
 Kết quả mong đợi: `OK` và exit code `0`. Bộ kiểm thử không tự upload 8 CSV thật.
 
-Image Spark của dự án đã chứa chung dependency cho pipeline Big Data và phần đánh giá mô hình PPNCKH, nên toàn bộ test được chạy trong cùng một môi trường.
+## 8. Kiểm thử tự động trên máy mới và CI/CD
 
-## 8. Chạy trên PC khác và CI/CD
-
-Khi kiểm thử bản bàn giao trên máy mới, clone đúng nhánh và dùng [quy trình lưu minh chứng](docs/notes/cicd-portability-pending.md) để giữ log/JSON trước khi dọn container. Smoke test chỉ cần fixture synthetic đã có trong Git; bộ 8 CSV thật và dữ liệu MinIO của máy cũ phải chuyển riêng nếu muốn chạy dữ liệu thật.
-
-Sau khi clone repository, dùng một trong hai lệnh sau để kiểm tra cấu hình, build image, chạy toàn bộ unit test và smoke test Spark/MinIO.
+Smoke test chỉ cần fixture synthetic đã có sẵn trong Git; bộ 8 CSV thật và dữ liệu MinIO phải chuyển riêng nếu muốn chạy lại trên dữ liệu thật. Sau khi clone repository, dùng một trong hai lệnh sau để kiểm tra cấu hình, build image, chạy toàn bộ unit test và smoke test Spark/MinIO:
 
 **Windows PowerShell:**
 
@@ -189,22 +184,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify.ps1 -Smoke
 
 Script tự tạo `docker/.env` từ file mẫu nếu chưa có, dùng project Docker và volume kiểm thử riêng, rồi dọn tài nguyên kiểm thử sau khi hoàn tất. Dữ liệu thật không nằm trong image: trên mỗi PC, đặt 8 CSV CICIDS2017 vào `data/raw/cicids2017/` và tuyệt đối không commit chúng.
 
-Để chạy lại phép so sánh hai mô hình PPNCKH trên dữ liệu mới trong Docker:
-
-```powershell
-$runId = 'ppnckh-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
-$resultDir = "docs/evidence/local/$runId"
-docker compose --env-file docker/.env -f docker/docker-compose.yml exec -T spark-master python3 -m experiments.evaluate_ppnckh_models --input-dir data/raw/cicids2017 --output-dir "/tmp/$runId"
-if ($LASTEXITCODE -ne 0) { throw 'Model evaluation failed; inspect its log.' }
-New-Item -ItemType Directory -Path $resultDir -ErrorAction Stop | Out-Null
-docker compose --env-file docker/.env -f docker/docker-compose.yml cp "spark-master:/tmp/$runId/." "$resultDir/"
-if ($LASTEXITCODE -ne 0) { throw 'Artifact copy failed; results are still inside the container.' }
-```
-
-Repository được mount chỉ đọc tại `/workspace`; `/tmp/$runId` là thư mục ghi kết quả trong container. Script từ chối thư mục output đã tồn tại trước khi đọc dữ liệu hoặc huấn luyện. Lệnh `compose cp` lấy JSON, CSV và biểu đồ theo tên service, không phụ thuộc tên container. Giữ container cho đến khi sao chép xong. Kết quả mới ở `docs/evidence/local/` được Git bỏ qua; chúng không thay thế các kết quả đã dùng trong báo cáo. Đây là phép đánh giá mô hình **PPNCKH**, tách biệt với benchmark pipeline **Big Data**.
-
-Workflow `.github/workflows/ci.yml` tự chạy khi push lên `master`, push nhánh `feat/**`, mở pull request vào `master`, hoặc chạy thủ công. Job đầu kiểm tra Python/Spark/model; job Docker smoke chạy trên `master` và khi kích hoạt thủ công. Nên bật branch protection cho `master` và yêu cầu cả hai status check thành công trước khi merge.
+Workflow `.github/workflows/ci.yml` tự chạy khi push lên `master`, push nhánh `feat/**`, mở pull request vào `master`, hoặc chạy thủ công. Job đầu kiểm tra Python/Spark; job Docker smoke chạy trên `master` và khi kích hoạt thủ công.
 
 **Tài liệu chi tiết:** [Hướng dẫn xử lý](docs/processing.md) · [Chạy nguồn Zeek JSON Lines](docs/processing.md#zeek-json) · [Data Contract](data/schemas/feature_dictionary.md) · [Benchmark](docs/benchmark-guide.md) · [Hồ sơ kiểm chứng](docs/reports/pipeline-validation.md).
 
-**Báo cáo 5V:** [Velocity](docs/reports/velocity-report.md) · [Veracity](docs/reports/veracity-report.md) ([bản Word](docs/reports/veracity-report.docx)). Báo cáo Veracity có bảng lỗi, phân loại, hậu kiểm và minh chứng ghi/đọc lại trên 8 CSV thật; tạo lại bằng `python -m experiments.build_veracity_report --docx` (cần `matplotlib` và `python-docx`).
+**Báo cáo 5V:** [Velocity](docs/reports/velocity-report.md) · [Veracity](docs/reports/veracity-report.md) ([bản Word](docs/reports/veracity-report.docx)) · [Value & Tổng hợp 5V](docs/reports/value-report.md). Báo cáo Veracity có bảng lỗi, phân loại, hậu kiểm và minh chứng ghi/đọc lại trên 8 CSV thật; tạo lại bằng `python -m experiments.build_veracity_report --docx` (cần `matplotlib` và `python-docx`).
